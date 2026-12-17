@@ -1,0 +1,54 @@
+{
+  "name": "musqui",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "check:auth": "node scripts/check-auth.mjs",
+    "prebuild": "node scripts/check-auth.mjs",
+    "test": "node --import tsx --test lib/validation.test.mjs lib/actions/ad-direction.test.mjs lib/data/labels.test.mjs lib/plans.test.mjs lib/entitlements.test.mjs lib/plan-dates.test.mjs",
+    "postinstall": "prisma generate",
+    "check:db": "tsx scripts/check-db.ts",
+    "check:uploads": "tsx scripts/check-uploads.ts",
+    "check:billing": "tsx scripts/check-billing.ts",
+    "check:credits": "tsx scripts/check-credits.ts",
+    "check:delete": "tsx scripts/check-delete.ts",
+    "probe:vision": "tsx scripts/probe-vision.ts",
+    "setup:cloudinary": "tsx scripts/setup-cloudinary.ts",
+    "check:provider": "tsx scripts/check-provider.ts",
+    "try:prompt": "tsx scripts/try-prompt.ts",
+    "probe:effects": "tsx scripts/probe-effects.ts",
+    "probe:headline": "tsx scripts/probe-headline.ts"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "7.10.10",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "cloudinary": "2.11.0",
+    "dotenv": "18.0.10",
+    "lucide-react": "1.81.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
+    "typescript": "^5"
+  }
+}
