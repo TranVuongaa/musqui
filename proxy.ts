@@ -30,6 +30,8 @@ export default clerkMiddleware(async (auth, request) => {
     if (isAuthenticated) return NextResponse.redirect(new URL("/", request.url));
     return;
   }
+  // Plan 20: this exact route validates an expiring publication capability itself.
+  if (/^\/api\/publications\/[0-9a-f-]{36}\/media$/.test(pathname)) return;
   if (isPublic(pathname)) return;
 
   const { isAuthenticated, redirectToSignIn } = await auth();

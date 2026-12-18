@@ -98,6 +98,7 @@ function headlineLayer({ text, space }: Headline, width: number, height: number)
 }
 
 export type RenditionSpec = {
+  jpeg?: boolean;
   width: number;
   height: number;
   headline: Headline | null;
@@ -110,7 +111,7 @@ export type RenditionSpec = {
  * then the headline drawn on top, so a crop can never cut it. The image is always a stored
  * asset (an ad, or a 16:9 fill), so `f_auto` here never re-runs AI (AGENTS.md: double billing).
  */
-export function signedRenditionUrl(publicId: string, { width, height, headline, download }: RenditionSpec): string {
+export function signedRenditionUrl(publicId: string, { width, height, headline, download, jpeg }: RenditionSpec): string {
   const parts = [`c_fill,g_auto,w_${width},h_${height}`];
   if (headline) parts.push(headlineLayer(headline, width, height));
   if (download !== undefined) {
@@ -118,6 +119,7 @@ export function signedRenditionUrl(publicId: string, { width, height, headline, 
     parts.push(`fl_attachment:${download},q_auto`);
     return signTransformation(publicId, parts.join("/"), "jpg");
   }
+  if (jpeg) return signTransformation(publicId, [...parts, "q_auto"].join("/"), "jpg");
   parts.push("f_auto", "q_auto");
   return signTransformation(publicId, parts.join("/"));
 }

@@ -40,7 +40,7 @@ const isExported = (node) => ts.getModifiers(node)?.some((m) => m.kind === ts.Sy
 const SESSION_CHECKS = new Set(["requireUserId", "requireWorkspace"]);
 
 /** Does this function body start (after an optional "use server") with `await requireUserId()` or `requireWorkspace()`? */
-function checksUserFirst(body) {
+function checksUserFirst(body, allowed = SESSION_CHECKS) {
   if (!body || !ts.isBlock(body)) return false; // `async () => expr` can't check anything first
   const statements = [...body.statements];
   if (isUseServer(statements[0])) statements.shift();
@@ -57,7 +57,7 @@ function checksUserFirst(body) {
     ts.isAwaitExpression(expression) &&
     ts.isCallExpression(expression.expression) &&
     ts.isIdentifier(expression.expression.expression) &&
-    SESSION_CHECKS.has(expression.expression.expression.text)
+    allowed.has(expression.expression.expression.text)
   );
 }
 
@@ -96,7 +96,7 @@ for (const root of ROOTS) {
     const where = (node) => `${path}:${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`;
     const check = (name, fn, node, kind) => {
       if (!isFunction(fn)) failures.push(`${where(node)}  ${name}: can't verify (${kind} must be a function declared here)`);
-      else if (!checksUserFirst(fn.body)) failures.push(`${where(node)}  ${name}: first statement must be \`await requireUserId()\` or \`requireWorkspace()\``);
+      else if (!checksUserFirst(fn.body, path === "app/api/publications/[publicationId]/media/route.ts" && name === "GET" ? new Set(["requirePublicationMedia"]) : SESSION_CHECKS)) failures.push(`${where(node)}  ${name}: first statement must be \`await requireUserId()\` or \`requireWorkspace()\``);
     };
 
     // A whole file of server actions.
@@ -132,4 +132,4 @@ if (failures.length > 0) {
   console.error(`check:auth failed. These entry points don't check the user first:\n${failures.map((f) => `  ${f}`).join("\n")}`);
   process.exit(1);
 }
-console.log(`check:auth ok: ${actions} server action(s) and ${handlers} route handler(s), each starts with requireUserId() or requireWorkspace().`);
+console.log(`check:auth ok: ${actions} server action(s) and ${handlers} route handler(s), each starts with a session check or the exact plan-20 media capability check.`);

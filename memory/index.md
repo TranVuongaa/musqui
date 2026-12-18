@@ -1,16 +1,18 @@
-# Mục lục bộ nhớ
+# Memory index
 
-Bộ mẫu mới: chưa có thông tin nào về dự án thực tế được xác minh.
+MusQui was surveyed on 2026-12-18 at `04fcfd5`. The profile distinguishes local check results from unverified items.
 
-- [Hồ sơ dự án](project.md): stack, lệnh, phạm vi và cấu trúc repo.
-- [Kiến trúc](architecture.md): module và luồng dữ liệu đã khảo sát.
-- [Quy ước](conventions.md): quy ước có nguồn từ repo hoặc người dùng.
-- [Quy trình bộ nhớ](policy.md): trạng thái, nguồn và cách cập nhật.
-- `decisions/`: quyết định được chấp nhận.
-- `runbooks/`: quy trình vận hành đã xác minh.
-- `lessons/`: bài học đã được chấp nhận.
-- `proposals/`: ghi nhận chưa được chấp nhận; không dùng như quy tắc.
-- `sessions/`: bàn giao tiến độ theo tác vụ; không phải kiến thức dài hạn.
-- `maintenance/`: báo cáo hợp nhất và bản đề xuất thay đổi.
+- [Project profile](project.md) records the stack, commands, scope and repository structure.
+- [Architecture](architecture.md) describes the modules and data flows surveyed.
+- [Conventions](conventions.md) records practices sourced from the repository or the user.
+- [Memory policy](policy.md) defines statuses, sources and update procedures.
+- `decisions/` contains accepted decisions.
+- `runbooks/` contains verified operational procedures.
+- `lessons/` contains accepted lessons.
+- `proposals/` contains unaccepted findings that must not be treated as rules.
+- `sessions/` contains task handoffs for continuity rather than lasting knowledge.
+- `maintenance/` contains consolidation reports and proposed changes.
 
-Chỉ thêm liên kết đến ghi chú thật khi chúng được tạo; không nạp toàn bộ thư mục.
+Add links only when the corresponding notes exist. Do not load the entire directory.
+
+The [workspace chat ownership proposal](proposals/20261218-151837-workspace-ownership.md), recorded on 2026-12-18, awaits review.

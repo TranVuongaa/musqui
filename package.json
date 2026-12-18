@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth.mjs",
     "prebuild": "node scripts/check-auth.mjs",
-    "test": "node --import tsx --test lib/validation.test.mjs lib/actions/ad-direction.test.mjs lib/data/labels.test.mjs lib/plans.test.mjs lib/entitlements.test.mjs lib/plan-dates.test.mjs",
+    "test": "node --import tsx --test lib/validation.test.mjs lib/actions/ad-direction.test.mjs lib/data/labels.test.mjs lib/plans.test.mjs lib/entitlements.test.mjs lib/plan-dates.test.mjs lib/catalog/validation.test.mjs lib/social/social.test.mjs",
     "postinstall": "prisma generate",
     "check:db": "tsx scripts/check-db.ts",
     "check:uploads": "tsx scripts/check-uploads.ts",
@@ -25,7 +25,9 @@
     "check:provider": "tsx scripts/check-provider.ts",
     "try:prompt": "tsx scripts/try-prompt.ts",
     "probe:effects": "tsx scripts/probe-effects.ts",
-    "probe:headline": "tsx scripts/probe-headline.ts"
+    "probe:headline": "tsx scripts/probe-headline.ts",
+    "recover:publications": "tsx scripts/recover-publications.ts",
+    "check:catalog": "tsx scripts/check-catalog.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.10.10",

@@ -28,6 +28,10 @@ export async function tombstoneUser(userId: string): Promise<TombstoneResult> {
     // appears after the purge, and the purge deletes their rows.
     await tx.user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
     await tx.workspace.upsert({ where: { id: userId }, create: { id: userId, kind: "personal" }, update: {} });
+    await tx.$queryRaw`SELECT id FROM "Workspace" WHERE id = ${userId} FOR UPDATE`;
+    const publications = await tx.publication.count({ where: { workspaceId: userId, status: { in: ["queued", "submitting", "processing", "unknown"] } } });
+    const copies = await tx.campaign.count({ where: { workspaceId: userId, copyingUntil: { gt: new Date() } } });
+    if (publications || copies) return { ok: false, reason: "jobs_running" } as const;
     const live = await tx.generation.count({ where: { workspaceId: userId, status: { in: ["queued", "running"] } } });
     if (live > 0) return { ok: false, reason: "jobs_running" } as const;
     const now = new Date();

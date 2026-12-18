@@ -194,6 +194,8 @@ const ACTION_LABELS: Record<MessageAction, string> = {
 /* Writes */
 
 export type NewChat = {
+  /** Plan 20: attach the chat to its campaign in the charging transaction. */
+  campaignId?: string;
   /** A photo `confirmUpload` checked with Cloudinary for this same workspace. */
   photo: ConfirmedPhoto;
   /** Already validated (1 to 500 characters). */
@@ -245,6 +247,10 @@ export async function createChatWithPhoto(caller: Caller, input: NewChat): Promi
     const saved = await prisma.$transaction(async (tx) => {
       if (!(await ensureCaller(tx, caller))) throw new AccountDeleted();
 
+      if (input.campaignId) {
+        await tx.$queryRaw`SELECT id FROM "Workspace" WHERE id = ${workspaceId} FOR UPDATE`;
+        if (!await tx.workspace.findFirst({ where: { id: workspaceId, deletedAt: null } })) throw new AccountDeleted();
+      }
       const chat = await tx.chat.create({ data: { workspaceId, userId, title: chatTitle(prompt) }, select: { id: true } });
       const asset = await tx.asset.create({
         data: {
@@ -293,6 +299,10 @@ export async function createChatWithPhoto(caller: Caller, input: NewChat): Promi
         })),
         select: { id: true },
       });
+      if (input.campaignId) {
+        const linked = await tx.campaign.updateMany({ where: { id: input.campaignId, workspaceId, chatId: null }, data: { chatId: chat.id } });
+        if (!linked.count) throw new Error("Campaign already has a chat.");
+      }
       return { chatId: chat.id, jobIds: jobs.map((job) => job.id) };
     }, TX_LIMITS);
     return { ok: true, repeat: false, ...saved };

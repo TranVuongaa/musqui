@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ChatStudio } from "@/components/studio/chat-studio";
@@ -27,7 +29,8 @@ export default async function ChatPage({ params }: PageProps<"/c/[chatId]">) {
   if (since && new Date(chat.updatedAt) < since) return <HistoryNotice />;
 
   // key: a different chat starts with fresh selection, format and prompt.
-  return <ChatStudio key={chat.id} chat={chat} usage={usage} />;
+  const campaign = await prisma.campaign.findFirst({ where: { chatId, workspaceId }, select: { id: true, title: true } });
+  return <>{campaign && <Link className="px-4 py-2 text-sm underline" href={`/campaigns/${campaign.id}`}>Review campaign · {campaign.title}</Link>}<ChatStudio key={chat.id} chat={chat} usage={usage} /></>;
 }
 
 /**

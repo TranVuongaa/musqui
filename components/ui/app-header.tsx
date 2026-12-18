@@ -6,6 +6,8 @@ import { focusRing } from "./styles";
 
 const LINKS = [
   { key: "studio", href: "/", label: "Chat Studio", icon: MessageCircle },
+  { key: "products", href: "/products", label: "Products", icon: Box },
+  { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Tag },
   { key: "pricing", href: "/pricing", label: "Pricing", icon: Zap },
 ] as const;
 // Profile is reached from the account menu, as the profile design draws it (plan 13).
@@ -47,7 +49,7 @@ export function AppHeader({ variant = "app", active, actions, className }: AppHe
       </Link>
 
       <nav aria-label="Main" className="order-last w-full xl:order-none xl:w-auto">
-        <ul className="flex items-center justify-between gap-2 md:justify-start md:gap-12 xl:gap-16">
+        <ul className="flex flex-wrap items-center justify-between gap-2 md:justify-start md:gap-6 xl:gap-8">
           {links.map(({ key, href, label, icon: Icon }) => {
             const isActive = active === key;
             return (

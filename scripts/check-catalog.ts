@@ -1,0 +1,86 @@
+/** Isolated database regression checks. No Cloudinary or social network calls. */
+import "dotenv/config";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+async function main() {
+  if (!process.env.CATALOG_TEST_DATABASE_URL) throw new Error("Set CATALOG_TEST_DATABASE_URL to a migrated test database.");
+  process.env.DATABASE_URL = process.env.CATALOG_TEST_DATABASE_URL;
+  process.env.SOCIAL_TOKEN_KEY = "ab".repeat(32);
+  process.env.APP_ORIGIN = "https://example.test";
+  process.env.FACEBOOK_APP_ID = "test";
+  process.env.FACEBOOK_APP_SECRET = "test";
+  process.env.FACEBOOK_GRAPH_VERSION = "v27.0";
+  const { prisma } = await import("../lib/prisma");
+  const { saveProduct, createCampaign, findProduct, findCampaign } = await import("../lib/data/catalog");
+  const { saveRevision, approveRevision, disconnect } = await import("../lib/data/social");
+  const { createChatWithPhoto } = await import("../lib/data/chats");
+  const { claim, complete } = await import("../lib/jobs/transitions");
+  const { tombstoneUser } = await import("../lib/data/account");
+  const { encrypt } = await import("../lib/social/crypto");
+  const { dispatchWorkspace } = await import("../lib/social/dispatch");
+  const userId = `user_catalog_${randomUUID().replaceAll("-", "")}`;
+  const otherId = `user_catalog_${randomUUID().replaceAll("-", "")}`;
+  const caller = { userId, workspaceId: userId, kind: "personal" as const, isAdmin: true };
+  const other = { userId: otherId, workspaceId: otherId, kind: "personal" as const, isAdmin: true };
+  const photo = { publicId: `users/${userId}/uploads/${randomUUID()}`, cloudinaryAssetId: randomUUID(), format: "jpg" as const, bytes: 1000, width: 1000, height: 1000 };
+  const fields = { name: "Test coffee", sku: "TEST-COFFEE", description: "Test only", price: "12.50", currency: "USD", archived: false, publicId: photo.publicId };
+  const originalFetch = globalThis.fetch;
+  try {
+    const productId = await saveProduct(caller, fields, photo);
+    assert.equal(await findProduct(otherId, productId), null);
+    await assert.rejects(() => saveProduct(caller, fields, photo));
+    await saveProduct(other, fields, { ...photo, publicId: `users/${otherId}/uploads/${randomUUID()}`, cloudinaryAssetId: randomUUID() });
+    await assert.rejects(() => saveProduct(caller, { ...fields, id: productId, version: 99 }, photo));
+    const key = randomUUID();
+    const campaignId = await createCampaign(caller, { productId, title: "Test campaign", idempotencyKey: key });
+    assert.equal(await createCampaign(caller, { productId, title: "Retry", idempotencyKey: key }), campaignId);
+    assert.equal(await findCampaign(otherId, campaignId), null);
+    await assert.rejects(() => createCampaign(other, { productId, title: "Cross workspace", idempotencyKey: randomUUID() }));
+    const result = await createChatWithPhoto(caller, { campaignId, photo, prompt: "Coffee in morning light", variations: 1, limit: 10, idempotencyKey: `campaign:${campaignId}` });
+    assert.equal(result.ok, true);
+    if (!result.ok) throw new Error("Chat did not save");
+    const repeated = await createChatWithPhoto(caller, { campaignId, photo, prompt: "Retry", variations: 1, limit: 10, idempotencyKey: `campaign:${campaignId}` });
+    assert.equal(repeated.ok && repeated.chatId, result.chatId);
+    assert.equal((await prisma.usageMonth.findFirstOrThrow({ where: { workspaceId: userId } })).used, 1);
+    await claim(userId, result.jobIds[0]);
+    const job = await prisma.generation.findFirstOrThrow({ where: { id: result.jobIds[0], workspaceId: userId } });
+    await complete(userId, job.id, { publicId: `generations/${job.id}`, cloudinaryAssetId: randomUUID(), width: 1000, height: 1000, bytes: 1000, format: "jpg" });
+    const asset = await prisma.asset.findFirstOrThrow({ where: { workspaceId: userId, generationId: job.id } });
+    const connectionId = randomUUID();
+    await prisma.socialConnection.create({ data: { id: connectionId, workspaceId: userId, platform: "facebook", accountId: "page1", label: "Test Page", expiresAt: new Date(Date.now()+600_000), encryptedToken: encrypt(JSON.stringify({ accessToken: "test" }), `${userId}:${connectionId}`) } });
+    const input = { campaignId, version: 0, assetId: asset.id, format: "4:5" as const, caption: "Test caption", connectionIds: [connectionId] };
+    const revision = await saveRevision(caller, input);
+    await assert.rejects(() => saveRevision(caller, input));
+    await assert.rejects(() => approveRevision({ ...caller, isAdmin: false }, revision.id));
+    await assert.rejects(() => approveRevision(other, revision.id));
+    await approveRevision(caller, revision.id);
+    await approveRevision(caller, revision.id);
+    assert.equal(await prisma.publication.count({ where: { workspaceId: userId } }), 1);
+    assert.equal((await tombstoneUser(userId)).ok, false);
+    let posts = 0;
+    globalThis.fetch = async () => { posts++; return Response.json({ id: "photo1", post_id: "page1_post1" }); };
+    await dispatchWorkspace(userId);
+    await dispatchWorkspace(userId);
+    assert.equal(posts, 1);
+    assert.equal((await prisma.publication.findFirstOrThrow({ where: { workspaceId: userId } })).status, "published");
+    const newer = await saveRevision(caller, { ...input, version: 1, caption: "New revision" });
+    await assert.rejects(() => approveRevision(caller, revision.id));
+    await approveRevision(caller, newer.id);
+    globalThis.fetch = async () => { posts++; throw new Error("Ambiguous network failure"); };
+    await dispatchWorkspace(userId);
+    await dispatchWorkspace(userId);
+    assert.equal(posts, 2);
+    assert.equal((await prisma.publication.findFirstOrThrow({ where: { workspaceId: userId, revisionId: newer.id } })).status, "unknown");
+    await assert.rejects(() => disconnect(caller, connectionId));
+    assert.equal((await tombstoneUser(userId)).ok, false);
+    await assert.rejects(() => prisma.product.update({ where: { id: productId }, data: { price: -1 } }));
+    console.log("Catalog checks passed: ownership, SKU, stale edits, campaign retries, credits, revision approval, publication retry, unknown outcomes and deletion guards.");
+  } finally {
+    globalThis.fetch = originalFetch;
+    await prisma.workspace.deleteMany({ where: { id: { in: [userId, otherId] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [userId, otherId] } } });
+    await prisma.$disconnect();
+  }
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });

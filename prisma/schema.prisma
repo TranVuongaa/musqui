@@ -56,6 +56,10 @@ model User {
   messages    Message[]
   assets      Asset[]
   generations Generation[]
+  products Product[]
+  campaigns Campaign[]
+  preparedRevisions CampaignRevision[] @relation("RevisionAuthor")
+  approvedRevisions CampaignRevision[] @relation("RevisionApprover")
 }
 
 /// Who owns the data (plan 19): a person's Personal space (id = their Clerk user id) or a team
@@ -72,6 +76,12 @@ model Workspace {
   assets      Asset[]
   generations Generation[]
   usageMonths UsageMonth[]
+  products Product[]
+  campaigns Campaign[]
+  revisions CampaignRevision[]
+  connections SocialConnection[]
+  publications Publication[]
+  oauthStates SocialOAuthState[]
 }
 
 model Chat {
@@ -86,6 +96,7 @@ model Chat {
 
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  campaign Campaign?
   selectedAsset Asset?    @relation("SelectedAsset", fields: [selectedAssetId, id], references: [id, chatId], onDelete: NoAction, onUpdate: NoAction)
 
   messages    Message[]
@@ -151,6 +162,8 @@ model Asset {
   sourceFor       Message[]    @relation("MessageSource")
   generationsFrom Generation[] @relation("GenerationSource")
 
+  revisions CampaignRevision[]
+
   @@unique([id, chatId])
 }
 
@@ -201,4 +214,133 @@ model UsageMonth {
   generations Generation[]
 
   @@id([workspaceId, month])
+}
+
+
+model Product {
+  id String @id @default(uuid(7)) @db.Uuid
+  workspaceId String
+  userId String
+  sku String
+  name String
+  description String
+  price Decimal @db.Decimal(14, 2)
+  currency String @db.VarChar(3)
+  archived Boolean @default(false)
+  photo Json
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaigns Campaign[]
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, sku])
+  @@index([workspaceId, updatedAt])
+}
+
+model Campaign {
+  id String @id @default(uuid(7)) @db.Uuid
+  workspaceId String
+  userId String
+  productId String @db.Uuid
+  title String
+  snapshot Json
+  copyId String @unique @db.Uuid
+  copyingUntil DateTime? @db.Timestamptz
+  chatId String? @unique @db.Uuid
+  version Int @default(0)
+  idempotencyKey String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId, workspaceId], references: [id, workspaceId], onDelete: NoAction, onUpdate: NoAction)
+  chat Chat? @relation(fields: [chatId, workspaceId], references: [id, workspaceId], onDelete: NoAction, onUpdate: NoAction)
+  revisions CampaignRevision[]
+  @@unique([id, workspaceId])
+  @@unique([id, chatId, workspaceId])
+  @@unique([chatId, workspaceId])
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, createdAt])
+}
+
+model CampaignRevision {
+  id String @id @default(uuid(7)) @db.Uuid
+  workspaceId String
+  userId String
+  campaignId String @db.Uuid
+  chatId String @db.Uuid
+  assetId String @db.Uuid
+  version Int
+  content Json
+  approvedBy String?
+  approvedAt DateTime? @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  author User @relation("RevisionAuthor", fields: [userId], references: [id], onDelete: Restrict)
+  approver User? @relation("RevisionApprover", fields: [approvedBy], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId, chatId, workspaceId], references: [id, chatId, workspaceId], onDelete: NoAction, onUpdate: NoAction)
+  asset Asset @relation(fields: [assetId, chatId], references: [id, chatId], onDelete: NoAction, onUpdate: NoAction)
+  publications Publication[]
+  @@unique([id, workspaceId])
+  @@unique([campaignId, version])
+}
+
+enum SocialPlatform {
+  facebook
+  tiktok
+}
+
+model SocialConnection {
+  id String @id @default(uuid(7)) @db.Uuid
+  workspaceId String
+  platform SocialPlatform
+  accountId String
+  label String
+  encryptedToken String
+  expiresAt DateTime @db.Timestamptz
+  disconnectedAt DateTime? @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  publications Publication[]
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, platform, accountId])
+}
+
+model SocialOAuthState {
+  hash String @id
+  workspaceId String
+  userId String
+  platform SocialPlatform
+  expiresAt DateTime @db.Timestamptz
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+enum PublicationStatus {
+  queued
+  submitting
+  processing
+  published
+  failed
+  unknown
+}
+
+model Publication {
+  id String @id @default(uuid(7)) @db.Uuid
+  workspaceId String
+  revisionId String @db.Uuid
+  connectionId String @db.Uuid
+  status PublicationStatus @default(queued)
+  submissionId String?
+  postId String?
+  error String?
+  leaseUntil DateTime? @db.Timestamptz
+  mediaExpiresAt DateTime @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revision CampaignRevision @relation(fields: [revisionId, workspaceId], references: [id, workspaceId], onDelete: NoAction, onUpdate: NoAction)
+  connection SocialConnection @relation(fields: [connectionId, workspaceId], references: [id, workspaceId], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([revisionId, connectionId])
+  @@index([workspaceId, status])
 }

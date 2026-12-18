@@ -133,3 +133,8 @@ function displayUrl(image: AdImage): ((format: AdFormat) => string) | null {
 function unsplash(id: string) {
   return `https://images.unsplash.com/photo-${id}`;
 }
+
+/** Plan 20 freezes headline and source in the approved revision. Always delivers JPEG. */
+export function publicationImageUrl(image: { publicId: string; headline: string | null; direction: string | null; format: "1:1" | "4:5" }): string {
+  return signedRenditionUrl(image.publicId, { ...SIZES[image.format], headline: image.headline ? { text: image.headline, space: headlineSpace(image.direction) ?? "top" } : null, jpeg: true });
+}
