@@ -133,7 +133,7 @@ Run npm run lint, npm run typecheck, npm test, npm run check:auth and npm run bu
 
 Inspect catalog and campaign screens at 1440 px and 390 px, including empty, loading, validation and provider-disabled states. Exercise generation regression checks with a separately approved real budget. Verify OAuth, platform permissions, public media delivery, TikTok audit status and actual posts only after environment setup and explicit live-test authorization.
 
-Known baseline from the bootstrap survey is 70 passing tests, passing lint/typecheck/check:auth and build failure from missing DATABASE_URL. These checks have not been rerun for this planning-only change.
+The bootstrap baseline was 70 passing tests and a build blocked by missing DATABASE_URL. On 2026-12-19, the current environment passes 82 tests, lint, typecheck, check:auth and build. After the user explicitly authorized table creation on 2026-12-19, all five migrations were applied and Prisma reports the database schema is up to date.
 
 ## Risks and open questions
 
@@ -141,7 +141,15 @@ The repository has no verified always-on dispatcher or scheduler. Deployment mus
 
 ## Result
 
-Planning only. No application code, schema or environment changes have been made. Awaiting approval.
+Implementation is present in commit 8ad7710, which was already HEAD when work resumed on 2026-12-19. Follow-up changes improve recovery fairness and add operational documentation. The user approved the plan before implementation.
+
+Implemented product creation/editing/archiving, campaign snapshots and Studio integration, immutable revisions, administrator approval, provider OAuth and adapters, encrypted connection credentials, expiring media delivery, publication recovery and deletion guards. Two additive migrations prepare the schema. No live generation or social publication was performed.
+
+Current limitations are explicit. Provider tokens require reconnection at expiry, social revisions support 1:1 and 4:5, and catalog/campaign lists show at most 100 records. No automatic recovery scheduler is deployed. The isolated UI preview uses fallback fonts and stubbed actions, so it does not verify authenticated pages or exact deployed typography. It has no horizontal overflow at 1440 px and 390 px.
+
+All migration SQL executes against embedded PostgreSQL. SQL checks reject duplicate workspace SKUs, negative prices and a campaign referencing another workspace's product. The embedded socket layer could not run the Prisma integration checks. After migration authorization, npm run check:catalog passed against the configured PostgreSQL database using temporary isolated test workspaces and mocked social HTTP responses, then cleaned up those test records. The checks cover ownership, unique SKU, stale edits, campaign retries, credits, approval, publication retries, unknown outcomes and deletion guards. The configured database now has all five migrations applied following explicit user authorization. A repeatable seed creates three demo products and three draft campaigns with placeholder photos and VND prices. Clerk had no accounts, so the seed used an isolated demo workspace. No generation or publication rows were created. This plan remains approved until critical live checks are complete.
+
+Operational setup is documented in [social publishing setup](../docs/social-publishing.md).
 
 ## What we learned
 

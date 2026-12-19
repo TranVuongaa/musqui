@@ -340,3 +340,13 @@ cascading delete removes everything. Assets are never deleted one by one.
 - **Prisma composite relations** that mix a required column (`Chat.id`) with an optional one (`selectedAssetId`) may not validate. If not, declare those foreign keys in SQL in the `--create-only` migration and prove them with a test that inserts a mismatched row.
 - **Webhook endpoint:** `proxy.ts` must allow it without a session, it must be verified by signature, and local testing needs Clerk CLI forwarding. It's the one route handler that can't start with `requireUserId()`, so `check:auth` needs an explicit, documented exception.
 - **Upscale cost:** AGENTS.md lists Generate, Edit, Background, Remove and 16:9 fill at 1. Confirm the HD upscale price when that plan is written.
+
+## Plan 20 additions
+
+Products belong to Workspace and retain their author User. SKU is unique within a workspace, price is nonnegative, and edits use a version counter. Product photo metadata is confirmed by Cloudinary before saving.
+
+Campaign captures a product snapshot and optionally links to one Studio Chat in the same workspace. A deterministic copy ID permits a separate upload Asset for each campaign without changing the existing Asset uniqueness rules. Chat creation, campaign linking and generation charges commit together.
+
+CampaignRevision stores immutable creative content, destinations, author and optional approver. Its Asset must belong to its campaign Chat. Publication links an approved revision to a same-workspace SocialConnection and is unique per revision and connection. It has a separate lifecycle from Generation, including processing and unknown states for external delivery.
+
+SocialOAuthState is single-use, expires after ten minutes, and binds the initiating user, workspace and platform. SocialConnection stores encrypted server-side tokens and expiry. See [social publishing setup](social-publishing.md) for operational limits and recovery.

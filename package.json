@@ -27,7 +27,8 @@
     "probe:effects": "tsx scripts/probe-effects.ts",
     "probe:headline": "tsx scripts/probe-headline.ts",
     "recover:publications": "tsx scripts/recover-publications.ts",
-    "check:catalog": "tsx scripts/check-catalog.ts"
+    "check:catalog": "tsx scripts/check-catalog.ts",
+    "seed:catalog": "tsx prisma/seed-catalog.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.10.10",

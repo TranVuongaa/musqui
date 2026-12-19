@@ -9,15 +9,21 @@ import { checkTikTok, ProviderRejected, publish } from "./providers";
 /** Can run after approval or from the recovery CLI. Never resubmit an uncertain request. */
 export async function dispatchWorkspace(workspaceId: string) {
   await prisma.publication.updateMany({ where: { workspaceId, status: "submitting", leaseUntil: { lt: new Date() } }, data: { status: "unknown", error: "The request may have reached the platform. Check the account before resolving." } });
-  const jobs = await prisma.publication.findMany({ where: { workspaceId, status: { in: ["queued", "processing"] } }, orderBy: { createdAt: "asc" }, take: 20 });
+  const jobs = await prisma.publication.findMany({ where: { workspaceId, status: { in: ["queued", "processing"] } }, orderBy: { updatedAt: "asc" }, take: 20 });
   for (const job of jobs) {
     if (job.status === "processing") {
       try {
         const { token, connection } = await connectionToken(workspaceId, job.connectionId);
-        if (connection.platform !== "tiktok" || !job.submissionId) continue;
+        if (connection.platform !== "tiktok" || !job.submissionId) {
+          await prisma.publication.updateMany({ where: { id: job.id, workspaceId, status: "processing" }, data: { status: "unknown", error: "Submission details are missing. Check the platform before resolving." } });
+          continue;
+        }
         const result = await checkTikTok(token, job.submissionId);
-        await prisma.publication.updateMany({ where: { id: job.id, workspaceId, status: "processing" }, data: { ...result, ...(result.status === "failed" ? { error: "TikTok reported a failed post. Review before creating a new revision." } : {}) } });
-      } catch { /* Read failures stay recoverable. No new submission. */ }
+        await prisma.publication.updateMany({ where: { id: job.id, workspaceId, status: "processing" }, data: { ...result, error: result.status === "failed" ? "TikTok reported a failed post. Review before creating a new revision." : null } });
+      } catch {
+        // Keep the known submission recoverable, but rotate it behind other jobs.
+        await prisma.publication.updateMany({ where: { id: job.id, workspaceId, status: "processing" }, data: { error: "Status unavailable. Check the connection and try again.", updatedAt: new Date() } });
+      }
       continue;
     }
     const claimed = await prisma.$transaction(async tx => {

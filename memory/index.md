@@ -16,3 +16,7 @@ MusQui was surveyed on 2026-12-18 at `04fcfd5`. The profile distinguishes local 
 Add links only when the corresponding notes exist. Do not load the entire directory.
 
 The [workspace chat ownership proposal](proposals/20261218-151837-workspace-ownership.md), recorded on 2026-12-18, awaits review.
+
+- [Catalog and campaign handoff](sessions/20261219-083746-catalog-campaigns.md) records implementation progress and pending database verification.
+
+- [Database and demo seed](sessions/20261219-084233-catalog-database-seed.md) records applied migrations, repeatable samples and their isolated ownership.

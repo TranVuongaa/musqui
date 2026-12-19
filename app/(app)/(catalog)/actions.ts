@@ -47,6 +47,7 @@ export async function generateCampaignAction(raw: unknown) {
       await tx.campaign.updateMany({ where: { id: campaign.id, workspaceId: caller.workspaceId }, data: { copyingUntil: new Date(Date.now() + 5 * 60_000) } });
     }, TX);
     const snapshot = z.object({ photo: Photo }).parse(campaign.snapshot);
+    if (snapshot.photo.publicId.startsWith("sample/")) return { error: "This demo uses a placeholder photo. Upload your own photo on the product, then create a new campaign." };
     const photo = await copyCampaignPhoto(caller.workspaceId, campaign.copyId, snapshot.photo);
     const result = await createChatWithPhoto(caller, { photo, campaignId: campaign.id, prompt: parsed.data.prompt, variations: parsed.data.variations, limit: entitlements.generationsPerMonth, idempotencyKey: `campaign:${campaign.id}` });
     if (!result.ok) return { error: result.reason === "over_limit" ? "Monthly generation limit reached." : "Unable to start generation." };
