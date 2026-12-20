@@ -39,6 +39,12 @@ export async function PlanAction({ plan }: { plan: PlanKey }) {
   }
 
   const current = who.personal.plan;
+  if (current === "admin_lifetime") {
+    return <>
+      <Label>Included in Admin Lifetime</Label>
+      {who.personalBillingPlan === "pro" ? <ManagePlanButton /> : <p className={note}>Your lifetime access is active.</p>}
+    </>;
+  }
   if (plan === current) {
     return (
       <>

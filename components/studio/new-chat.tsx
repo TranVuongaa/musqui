@@ -49,9 +49,9 @@ export function NewChat({ usage }: { usage: Usage }) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  const left = Math.max(0, usage.limit - usage.used);
+  const left = usage.limit === null ? null : Math.max(0, usage.limit - usage.used);
   const cost = Number(variations);
-  const canAfford = left >= cost;
+  const canAfford = left === null || left >= cost;
 
   function pick(file: File | null) {
     setNotice(null);

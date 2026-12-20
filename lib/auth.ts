@@ -1,5 +1,6 @@
+import { readLifetimeMetadata } from "@/lib/clerk/lifetime";
 import { auth } from "@clerk/nextjs/server";
-import { entitlementsFrom, type Entitlements } from "@/lib/entitlements";
+import { entitlementsFrom, personalEntitlementsFrom, type Entitlements } from "@/lib/entitlements";
 import type { Caller } from "@/lib/data/types";
 
 /**
@@ -35,17 +36,24 @@ export async function requireWorkspace(): Promise<Caller & { isAdmin: boolean }>
 
 /**
  * What the active workspace's plan allows (plans 12 and 19), read from Clerk Billing's
- * claims in the session token on every request: no network call. In a team it is the
+ * claims plus the server-managed lifetime grant on personal requests. In a team it is the
  * team's plan, never the person's (`lib/entitlements.ts` scopes every check). Call it after
  * `requireWorkspace()`, and pass the numbers on (the charge takes `generationsPerMonth`).
  */
 export async function getEntitlements(): Promise<Entitlements> {
   const { has, orgId } = await auth();
-  return entitlementsFrom(has, orgId ? "team" : "personal");
+  if (orgId) return entitlementsFrom(has, "team");
+  return personalEntitlementsFrom(has, readLifetimeMetadata);
 }
 
-/** The person's own plan, whatever workspace is active: Profile and account deletion. */
+/** The person's effective access, whatever workspace is active: Profile and personal usage. */
 export async function getPersonalEntitlements(): Promise<Entitlements> {
   const { has } = await auth();
-  return entitlementsFrom(has, "personal");
+  return personalEntitlementsFrom(has, readLifetimeMetadata);
+}
+
+/** Billing lifecycle never uses a complimentary grant (including account deletion). */
+export async function getPersonalBillingPlan(): Promise<"free" | "pro"> {
+  const { has } = await auth();
+  return entitlementsFrom(has, "personal").plan === "pro" ? "pro" : "free";
 }

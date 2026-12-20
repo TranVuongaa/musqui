@@ -205,7 +205,7 @@ export type NewChat = {
   /** The browser's uuid for this press of Generate. */
   idempotencyKey: string;
   /** This month's limit from the caller's plan (`getEntitlements()`), checked by the charge. */
-  limit: number;
+  limit: number | null;
 };
 
 export type NewChatResult =

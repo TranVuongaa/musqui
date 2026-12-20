@@ -66,7 +66,7 @@ export type NewRound = {
   /** The browser's uuid for this press of Generate. */
   idempotencyKey: string;
   /** From the caller's plan (`getEntitlements()`). */
-  limit: number;
+  limit: number | null;
   maxVariations: number;
   /** What AI Vision saw in the photo, read before the transaction; null if it isn't there. */
   insight: ProductInsight | null;
@@ -145,7 +145,7 @@ export type NewRetry = {
   messageId: string;
   /** The browser's uuid for this press of Retry. */
   idempotencyKey: string;
-  limit: number;
+  limit: number | null;
 };
 
 /**

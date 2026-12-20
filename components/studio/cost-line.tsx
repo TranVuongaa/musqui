@@ -9,7 +9,7 @@ import type { Usage } from "@/lib/data/types";
  * The server decides for real (the conditional charge); this only explains.
  */
 export function CostLine({ usage, cost }: { usage: Usage; cost: number }) {
-  const left = Math.max(0, usage.limit - usage.used);
+  const left = usage.limit === null ? null : Math.max(0, usage.limit - usage.used);
   if (usage.plan === "free_team") {
     return (
       <p className="text-xs text-ink-muted">
@@ -20,6 +20,7 @@ export function CostLine({ usage, cost }: { usage: Usage; cost: number }) {
       </p>
     );
   }
+  if (left === null) return <p className="text-xs text-ink-muted">Uses {cost} · Unlimited generations.</p>;
   if (left >= cost) {
     return (
       <p className="text-xs text-ink-muted">

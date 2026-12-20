@@ -93,7 +93,7 @@ async function balanced(workspaceId: string, base: number, month = MONTH) {
   return { ok: used === ledger, detail: `used ${used}, ledger ${ledger}` };
 }
 
-const generate = (userId: string, limit: number, variations = 2, idempotencyKey: string = randomUUID()) =>
+const generate = (userId: string, limit: number | null, variations = 2, idempotencyKey: string = randomUUID()) =>
   createChatWithPhoto(userId, { photo: photo(userId), prompt: "Perfume on white silk", variations, idempotencyKey, limit });
 
 /** A chat with one finished ad (as if Cloudinary had answered), for edits and fills. */
@@ -551,7 +551,32 @@ async function teamAndPersonalApart() {
   });
 }
 
+async function lifetimeQuota() {
+  const user = newUser();
+  await run("Admin Lifetime", [user], async () => {
+    const base = 1000;
+    await startAt(user, base);
+    const key = randomUUID();
+    const first = await generate(user, null, 4, key);
+    const repeat = await generate(user, null, 4, key);
+    report(first.ok && repeat.ok && repeat.repeat && (await usedIn(user)) === base + 4,
+      "(lifetime) above all paid limits: four jobs charge once", `used ${await usedIn(user)}`);
+    if (!first.ok) throw new Error(first.reason);
+    await Promise.all([generate(user, null), generate(user, null)]);
+    report((await usedIn(user)) === base + 8, "(lifetime) concurrent presses keep exact counters", `used ${await usedIn(user)}`);
+    await fail(user, first.jobIds[0], "check:credits lifetime fixture");
+    await fail(user, first.jobIds[0], "check:credits repeated failure");
+    report((await usedIn(user)) === base + 7, "(lifetime) failed job refunds exactly once", `used ${await usedIn(user)}`);
+    const finite = await generate(user, 200);
+    report(!finite.ok && finite.reason === "over_limit" && (await usedIn(user)) === base + 7,
+      "(lifetime) revoked access restores finite quota without resetting usage", `used ${await usedIn(user)}`);
+    const ledger = await balanced(user, base);
+    report(ledger.ok, "(lifetime) ledger balances", ledger.detail);
+  });
+}
+
 async function main() {
+  await lifetimeQuota();
   await limitEdge();
   await doubleClick();
   await sameKeyAtOnce();

@@ -4,7 +4,7 @@
  * Everything that shows or enforces a plan reads this: the pricing page, the usage
  * pill and Generate's variation cap (`lib/data/usage.ts`), and later
  * `lib/entitlements.ts`, which will turn Clerk Billing's `has()` into these numbers.
- * Clerk will own *which* plan a user is on; this file owns what each plan means,
+ * Clerk Billing and the server-managed complimentary lifetime grant determine access; this file owns what each plan means,
  * because Clerk has no field for "200 generations a month".
  *
  * The pricing bullets are built from the numbers (`planLines`), never written as
@@ -16,7 +16,7 @@
  * No imports, so the server, the browser and `node --test` all load it.
  */
 
-export type PlanKey = "free" | "pro" | "free_team" | "team";
+export type PlanKey = "free" | "pro" | "free_team" | "team" | "admin_lifetime";
 
 /** Whose plan it is: a person's Personal workspace, or a team (a Clerk organization). */
 export type PlanFor = "personal" | "team";
@@ -31,8 +31,8 @@ export type Plan = {
   priceUsd: number;
   /** The sentence under the price. */
   blurb: string;
-  /** Generations per UTC calendar month. */
-  generationsPerMonth: number;
+  /** Generations per UTC calendar month; null means unlimited. */
+  generationsPerMonth: number | null;
   /** Most variations one prompt may ask for (Clerk feature `four_variations` on Pro). */
   maxVariations: number;
   /** Clerk feature `hd_download`. */
@@ -42,6 +42,17 @@ export type Plan = {
 };
 
 export const PLANS = {
+  admin_lifetime: {
+    name: "Admin Lifetime",
+    for: "personal",
+    members: 1,
+    priceUsd: 0,
+    blurb: "Complimentary lifetime access for administrators.",
+    generationsPerMonth: null,
+    maxVariations: 4,
+    hdDownload: true,
+    fullHistory: true,
+  },
   free: {
     name: "Free",
     for: "personal",
@@ -107,7 +118,7 @@ const EVERY_PLAN: PlanLine[] = [{ rest: "Edit, background and remove" }, { rest:
 export function planLines(key: PlanKey, plan: Plan = PLANS[key]): PlanLine[] {
   const shared = plan.for === "team";
   return [
-    { strong: count(plan.generationsPerMonth), rest: ` generations / month${shared ? ", shared" : ""}` },
+    { strong: plan.generationsPerMonth === null ? "Unlimited" : count(plan.generationsPerMonth), rest: ` generations / month${shared ? ", shared" : ""}` },
     ...(shared ? [{ strong: count(plan.members), rest: " team members" }] : []),
     { strong: count(plan.maxVariations), rest: " variations per prompt" },
     ...(key === "free" ? EVERY_PLAN : []),

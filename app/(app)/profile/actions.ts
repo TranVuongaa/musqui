@@ -6,7 +6,7 @@
  * The steps and their order live in `lib/account/delete.ts`.
  */
 import { z } from "zod";
-import { getPersonalEntitlements, requireUserId } from "@/lib/auth";
+import { getPersonalBillingPlan, requireUserId } from "@/lib/auth";
 import { deleteAccountFor } from "@/lib/account/delete";
 
 const DeleteInput = z.object({ confirm: z.literal("DELETE") });
@@ -23,7 +23,7 @@ export async function deleteAccount(input: z.input<typeof DeleteInput>): Promise
   const userId = await requireUserId();
   if (!DeleteInput.safeParse(input).success) return { error: "Type DELETE to confirm." };
   // The person's own plan, whichever workspace is active (plan 19).
-  const plan = (await getPersonalEntitlements()).plan === "pro" ? "pro" : "free";
+  const plan = await getPersonalBillingPlan();
   const result = await deleteAccountFor(userId, plan);
   if (result.ok) return { ok: true };
   if (result.reason === "only_admin") {

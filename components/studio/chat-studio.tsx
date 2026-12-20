@@ -135,7 +135,7 @@ export function ChatStudio({ chat, usage }: ChatStudioProps) {
         ? "Saved. Press Generate to make its ads."
         : "Nothing to preview yet.";
 
-  const left = Math.max(0, usage.limit - usage.used);
+  const left = usage.limit === null ? null : Math.max(0, usage.limit - usage.used);
   // A round makes as many ads as the chat's first one, within the plan (the server decides; this
   // number is only for the cost line).
   const firstRound = chat.messages.find((m) => m.role === "assistant" && m.action === "generate");
@@ -143,7 +143,7 @@ export function ChatStudio({ chat, usage }: ChatStudioProps) {
   const cost = mode === "generate" ? roundSize : 1;
   // Only the latest reply offers Retry: once retried, its new reply is the latest.
   const lastReplyId = lastAssistant?.role === "assistant" ? lastAssistant.id : null;
-  const canAfford = left >= cost;
+  const canAfford = left === null || left >= cost;
 
   function showPreview() {
     // Phones stack the preview under the conversation: bring it into view.
@@ -357,7 +357,7 @@ export function ChatStudio({ chat, usage }: ChatStudioProps) {
                         size="sm"
                         icon={RotateCcw}
                         onClick={() => retry(message)}
-                        disabled={retrying || sending || left < message.ads.filter((ad) => ad.status === "failed").length}
+                        disabled={retrying || sending || (left !== null && left < message.ads.filter((ad) => ad.status === "failed").length)}
                       >
                         {retrying ? "Retrying…" : "Retry failed"}
                       </Button>

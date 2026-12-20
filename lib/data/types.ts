@@ -124,14 +124,14 @@ export type Chat = {
 
 /** This month's generations: used counts every ad that hasn't failed (failures are refunded). */
 export type Usage = {
-  /** The plan Clerk Billing says this workspace is on (plans 12 and 19). */
-  plan: "free" | "pro" | "free_team" | "team";
+  /** Effective access, including personal complimentary grants (plan 21). */
+  plan: import("@/lib/plans").PlanKey;
   /** "Free", "Pro", "Free team" or "Team". */
   planName: string;
   /** A person's own count, or a team's shared one. */
   for: "personal" | "team";
   used: number;
-  limit: number;
+  limit: number | null;
   /** Most variations one prompt may ask for. */
   maxVariations: number;
 };

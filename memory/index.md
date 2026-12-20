@@ -20,3 +20,5 @@ The [workspace chat ownership proposal](proposals/20261218-151837-workspace-owne
 - [Catalog and campaign handoff](sessions/20261219-083746-catalog-campaigns.md) records implementation progress and pending database verification.
 
 - [Database and demo seed](sessions/20261219-084233-catalog-database-seed.md) records applied migrations, repeatable samples and their isolated ownership.
+
+- [Admin Lifetime handoff](sessions/20261220-132940-admin-lifetime.md) records the approved internal plan, verified grant, accounting checks and verification limits.

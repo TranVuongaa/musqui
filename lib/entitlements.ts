@@ -14,12 +14,14 @@
  *   HD and 4 variations into a team that never paid.
  * - **Limits:** `PLANS[plan]` in `lib/plans.ts`. Clerk has no field for "600 generations".
  *
- * `has()` reads the signed session token: no network call, never older than about 60 s.
+ * `has()` reads the signed session token. Personal access also reads a server-managed
+ * Admin Lifetime grant from Clerk private metadata (plan 21).
  * `npm run check:billing` proves Clerk's plans match `lib/plans.ts`.
  *
  * Pure (no server imports), so `node --test` can check it with a fake `has`.
  * The server reads it through `getEntitlements()` in `lib/auth.ts`.
  */
+import { hasAdminLifetime } from "./lifetime";
 import { FREE_HISTORY_DAYS, PLANS, type PlanFor, type PlanKey } from "./plans";
 
 /** Clerk Billing slugs: `pro` is a user plan (plan 12), `team` an organization plan (plan 19). */
@@ -38,8 +40,8 @@ export type Entitlements = {
   planName: string;
   /** Whose plan: the person's, or the active team's. */
   for: PlanFor;
-  /** Generations per UTC calendar month: the limit every charge passes in. */
-  generationsPerMonth: number;
+  /** Generations per UTC calendar month; null means unlimited (usage is still counted). */
+  generationsPerMonth: number | null;
   /** Most variations one prompt may ask for. */
   maxVariations: number;
   /** Downloads at full resolution instead of the standard size. */
@@ -54,7 +56,19 @@ export type Has = (check: { plan: string } | { feature: string }) => boolean;
 /** `user:` for a person's own plan, `org:` for the active team's (Clerk's scope prefixes). */
 const SCOPE: Record<PlanFor, "user" | "org"> = { personal: "user", team: "org" };
 
-export function entitlementsFrom(has: Has, workspace: PlanFor): Entitlements {
+export function entitlementsFrom(has: Has, workspace: PlanFor, privateMetadata?: unknown): Entitlements {
+  if (workspace === "personal" && hasAdminLifetime(privateMetadata)) {
+    const plan = PLANS.admin_lifetime;
+    return {
+      plan: "admin_lifetime",
+      planName: plan.name,
+      for: plan.for,
+      generationsPerMonth: plan.generationsPerMonth,
+      maxVariations: plan.maxVariations,
+      hdDownload: plan.hdDownload,
+      fullHistory: plan.fullHistory,
+    };
+  }
   const scope = SCOPE[workspace];
   const feature = (slug: string) => has({ feature: `${scope}:${slug}` });
   const plan: PlanKey =
@@ -81,4 +95,9 @@ export function entitlementsFrom(has: Has, workspace: PlanFor): Entitlements {
 export function historySince(entitlements: Entitlements, now: Date): Date | null {
   if (entitlements.fullHistory) return null;
   return new Date(now.getTime() - FREE_HISTORY_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/** An unavailable provider must reject, never silently resolve to a lower or unlimited plan. */
+export async function personalEntitlementsFrom(has: Has, readMetadata: () => Promise<unknown>): Promise<Entitlements> {
+  return entitlementsFrom(has, "personal", await readMetadata());
 }

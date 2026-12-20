@@ -21,7 +21,7 @@ export function monthOf(date: Date): Date {
 
 /**
  * Take `cost` generations from `workspaceId`'s count for `month`, only if it stays within
- * `limit`. Call it inside the transaction that creates the jobs; false means it doesn't
+ * `limit` (null removes the quota predicate but still counts usage). Call it inside the transaction that creates the jobs; false means it doesn't
  * fit, and the caller throws so the whole transaction rolls back.
  *
  * One statement: `UPDATE "UsageMonth" SET used = used + cost WHERE … AND used <= limit - cost`.
@@ -35,13 +35,13 @@ export async function charge(
   workspaceId: string,
   month: Date,
   cost: number,
-  limit: number,
+  limit: number | null,
 ): Promise<boolean> {
   // The row the jobs' foreign key points at. INSERT … ON CONFLICT DO NOTHING: two first
   // charges of a month can't collide.
   await tx.usageMonth.createMany({ data: [{ workspaceId, month }], skipDuplicates: true });
   const { count } = await tx.usageMonth.updateMany({
-    where: { workspaceId, month, used: { lte: limit - cost } },
+    where: { workspaceId, month, ...(limit === null ? {} : { used: { lte: limit - cost } }) },
     data: { used: { increment: cost } },
   });
   return count === 1;

@@ -28,7 +28,7 @@ export type NewFill = {
   /** The browser's uuid for this press. */
   idempotencyKey: string;
   /** This month's limit from the caller's plan (`getEntitlements()`), checked by the charge. */
-  limit: number;
+  limit: number | null;
 };
 
 export type QueueFillResult =
